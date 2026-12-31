@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#070b18">
+<title>NEON ARCADE — Ultimate Target Challenge</title>
+<style>
+:root{--cyan:#69f4ff;--violet:#9b78ff;--panel:#081426eF;--line:#7feaff55}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050914;color:#f5fbff;font-family:system-ui,-apple-system,Segoe UI,Arial;touch-action:manipulation}
+#app{position:fixed;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#263c5e 0,#111d35 42%,#050914 100%)}
+#cam{position:absolute;width:100%;height:100%;object-fit:cover;display:none}
+#ambient{position:absolute;inset:0;background:linear-gradient(180deg,#020713aa 0%,transparent 26%,transparent 66%,#020713cc 100%);pointer-events:none}
+#grid{position:absolute;inset:0;opacity:.12;pointer-events:none;background-image:linear-gradient(#a8efff22 1px,transparent 1px),linear-gradient(90deg,#a8efff22 1px,transparent 1px);background-size:38px 38px;mask-image:linear-gradient(transparent,#000 35%,#000 75%,transparent)}
+header{position:absolute;z-index:4;top:env(safe-area-inset-top,0px);left:0;right:0;padding:10px;display:flex;justify-content:space-between;gap:6px;align-items:center}
+.stat{min-width:0;background:#071322d9;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:12px;font-weight:850;backdrop-filter:blur(8px);box-shadow:0 4px 18px #0004;white-space:nowrap}
+.stat b{color:var(--cyan);font-variant-numeric:tabular-nums}
+#target{position:absolute;z-index:2;width:76px;height:76px;border-radius:50%;display:none;touch-action:none;border:3px solid #b8fbff;background:radial-gradient(circle,#fff 0 6%,#fff2a2 8% 18%,#ffcc4b 20% 27%,#ff557c 30% 46%,#8a50ff 50% 67%,#101c3b 70%);box-shadow:0 0 18px #4ceaff,0 0 40px #7655ff,inset 0 0 14px #fff;animation:pulse .65s infinite alternate}
+#target:before,#target:after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#c5fbff;border-radius:3px;box-shadow:0 0 8px #69f4ff}
+#target:before{width:104px;height:2px}#target:after{height:104px;width:2px}
+@keyframes pulse{to{filter:brightness(1.35);scale:1.09}}
+#target.gold{background:radial-gradient(circle,#fff 0 7%,#fff5a8 9% 22%,#ffcf35 25% 48%,#e87917 52% 68%,#45240d 72%);border-color:#fff2a8;box-shadow:0 0 22px #ffdb55,0 0 48px #ff8a22}
+#target.blue{background:radial-gradient(circle,#fff 0 7%,#a9ffff 9% 22%,#27d9ff 25% 48%,#315bff 52% 68%,#10143d 72%);box-shadow:0 0 22px #44eaff,0 0 48px #315bff}
+#panel{position:absolute;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);width:min(91%,430px);max-height:86%;overflow:auto;padding:22px 19px;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:24px;box-shadow:0 18px 65px #000c;backdrop-filter:blur(15px)}
+.logo{font-size:12px;letter-spacing:4px;font-weight:900;color:var(--cyan);margin-bottom:7px}
+h1{font-size:clamp(25px,7vw,34px);line-height:1.05;letter-spacing:1px;margin:0}
+p{color:#c7d8ed;line-height:1.45;margin:10px 0 17px;font-size:14px}
+button{border:0;border-radius:13px;padding:12px 17px;background:linear-gradient(110deg,#00bfd8,#665bff);color:#fff;font-weight:900;font-size:14px;box-shadow:0 5px 18px #1b6aff33}
+button:active{transform:scale(.97)}button.secondary{background:#1d2c45;border:1px solid #91a9c866;box-shadow:none}button.ghost{background:#101e33;border:1px solid #7feaff55;box-shadow:none}
+.actions{display:flex;gap:9px;justify-content:center;flex-wrap:wrap}
+.full{width:100%}.small{font-size:11px;color:#9db4cf}
+#pauseBtn{position:absolute;z-index:5;right:10px;top:62px;display:none;padding:8px 11px}
+#bottom{position:absolute;z-index:3;bottom:calc(env(safe-area-inset-bottom,0px) + 15px);width:100%;text-align:center;font-size:12px;font-weight:800;text-shadow:0 2px 8px #000;padding:0 12px}
+#toast{position:absolute;z-index:6;left:50%;top:42%;transform:translate(-50%,-50%);font-size:26px;font-weight:1000;color:white;text-shadow:0 0 18px #00eaff;opacity:0;pointer-events:none;white-space:nowrap}
+#flash{position:absolute;inset:0;background:white;opacity:0;pointer-events:none;z-index:7}
+#cross{position:absolute;z-index:1;left:50%;top:50%;width:30px;height:30px;transform:translate(-50%,-50%);opacity:.45;pointer-events:none}
+#cross:before,#cross:after{content:"";position:absolute;background:#bafaff;box-shadow:0 0 8px #5beaff}
+#cross:before{width:30px;height:1px;top:14px}#cross:after{height:30px;width:1px;left:14px}
+.setting{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;background:#101f35;border:1px solid #7feaff33;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px}
+.setting input{accent-color:#53e8ff;width:19px;height:19px}
+#progress{position:absolute;z-index:3;left:10%;right:10%;bottom:53px;height:5px;border-radius:9px;background:#ffffff30;display:none;overflow:hidden}
+#bar{height:100%;width:100%;background:linear-gradient(90deg,#4ceaff,#9b78ff);transition:width .2s linear}
+</style></head>
+<body><main id="app">
+<video id="cam" autoplay playsinline muted></video><div id="grid"></div><div id="ambient"></div><div id="cross"></div>
+<header>
+ <div class="stat">⭐ <b id="score">0</b></div>
+ <div class="stat">⏱ <b id="time">60</b>s</div>
+ <div class="stat">⚡ x<b id="combo">0</b></div>
+ <div class="stat">🏆 <b id="best">0</b></div>
+</header>
+<button id="pauseBtn" class="secondary">Ⅱ PAUSE</button><div id="target"></div><div id="toast">+10</div><div id="flash"></div>
+<div id="bottom">Tap the glowing targets • Build your combo</div><div id="progress"><div id="bar"></div></div>
+<section id="panel">
+ <div class="logo">ARCADE EXPERIENCE</div><h1>NEON <span style="color:var(--cyan)">TARGET</span><br>CHALLENGE</h1>
+ <p>Camera background, glowing moving targets, combos, levels and a personal high score. A quick arcade game made for touch screens.</p>
+ <div class="actions"><button id="start" class="full">▶ START GAME</button><button id="settings" class="secondary">⚙ SETTINGS</button></div>
+ <p class="small">60-second challenge · Free · No account required</p>
+ <div class="small" id="msg">Camera access is optional. Start in screen mode if unavailable.</div>
+</section>
+<script>
+const $=id=>document.getElementById(id),cam=$('cam'),target=$('target'),panel=$('panel');
+let score=0,time=60,combo=0,best=Number(localStorage.getItem('neon_best')||0),playing=false,paused=false,clock=null,mover=null,stream=null,audio=null;
+let cameraOn=localStorage.getItem('neon_camera')!=='off',soundOn=localStorage.getItem('neon_sound')!=='off',difficulty=localStorage.getItem('neon_diff')||'normal',level=1,roundHits=0;
+$('best').textContent=best;
+function beep(freq=500,dur=.08){if(!soundOn)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();let o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.07,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+dur)}catch(e){}}
+function update(){ $('score').textContent=score;$('time').textContent=time;$('combo').textContent=combo;$('best').textContent=best; }
+function moveTarget(){let s=target.offsetWidth||76,w=innerWidth,h=innerHeight;target.style.left=(14+Math.random()*Math.max(1,w-s-28))+'px';target.style.top=(92+Math.random()*Math.max(1,h-s-180))+'px';let r=Math.random();target.className=r<.13?'gold':r<.35?'blue':'';target.style.display='block'}
+function speed(){return difficulty==='easy'?2800:difficulty==='hard'?1250:1950}
+async function enableCamera(){if(!cameraOn)return;try{if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera requires HTTPS');stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});cam.srcObject=stream;cam.style.display='block';$('msg').textContent='Camera connected.'}catch(e){cam.style.display='none';$('msg').textContent='Camera unavailable here. Game will run in screen mode.'}}
+async function start(){score=0;time=60;combo=0;level=1;roundHits=0;playing=true;paused=false;update();panel.style.display='none';$('pauseBtn').style.display='block';$('pauseBtn').textContent='Ⅱ PAUSE';$('progress').style.display='block';await enableCamera();moveTarget();clearInterval(clock);clock=setInterval(()=>{if(!paused){time--;if(time%15===0&&time>0){level++;$('bottom').textContent='LEVEL '+level+' — targets are moving faster!';beep(760,.15)}update();$('bar').style.width=(time/60*100)+'%';if(time<=0)finish()}},1000);clearInterval(mover);mover=setInterval(()=>{if(playing&&!paused)moveTarget()},speed())}
+function finish(){playing=false;clearInterval(clock);clearInterval(mover);target.style.display='none';$('pauseBtn').style.display='none';$('progress').style.display='none';if(score>best){best=score;localStorage.setItem('neon_best',best)}update();beep(260,.25);panel.style.display='block';panel.innerHTML=`<div class="logo">SESSION COMPLETE</div><h1>GREAT <span style="color:var(--cyan)">RUN!</span></h1><p>Score: <b>${score}</b><br>Targets tapped: <b>${roundHits}</b><br>Best score: <b>${best}</b><br>Level reached: <b>${level}</b></p><div class="actions"><button id="again" class="full">↻ PLAY AGAIN</button><button id="home" class="secondary">HOME</button></div><p class="small">Your best score is saved on this device.</p>`;$('again').onclick=start;$('home').onclick=home}
+function home(){playing=false;paused=false;clearInterval(clock);clearInterval(mover);target.style.display='none';$('pauseBtn').style.display='none';$('progress').style.display='none';panel.style.display='block';location.reload()}
+target.addEventListener('pointerdown',e=>{e.preventDefault();if(!playing||paused)return;let bonus=target.classList.contains('gold')?30:target.classList.contains('blue')?20:10;combo++;roundHits++;let points=bonus+Math.min(combo-1,10)*2;score+=points;update();beep(440+Math.min(combo,10)*42,.09);$('toast').textContent='+'+points+(combo>1?'  COMBO x'+combo:'');$('toast').style.opacity=1;setTimeout(()=>$('toast').style.opacity=0,330);$('flash').style.opacity='.16';setTimeout(()=>$('flash').style.opacity='0',55);moveTarget()});
+$('start').onclick=start;
+$('pauseBtn').onclick=()=>{if(!playing)return;paused=!paused;$('pauseBtn').textContent=paused?'▶ RESUME':'Ⅱ PAUSE';target.style.display=paused?'none':'block';$('bottom').textContent=paused?'Paused — take your time':'Tap the glowing targets • Build your combo';if(!paused)moveTarget()};
+$('settings').onclick=()=>{panel.innerHTML=`<div class="logo">PREFERENCES</div><h1>GAME <span style="color:var(--cyan)">SETTINGS</span></h1><label class="setting">Camera background <input id="cameraToggle" type="checkbox" ${cameraOn?'checked':''}></label><label class="setting">Sound effects <input id="soundToggle" type="checkbox" ${soundOn?'checked':''}></label><div class="setting"><span>Difficulty</span><select id="diff" style="background:#1b2d49;color:white;border:1px solid #6b8eae;border-radius:8px;padding:7px"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></div><div class="actions"><button id="save" class="full">SAVE SETTINGS</button><button id="back" class="secondary">BACK</button></div>`;$('diff').value=difficulty;$('save').onclick=()=>{cameraOn=$('cameraToggle').checked;soundOn=$('soundToggle').checked;difficulty=$('diff').value;localStorage.setItem('neon_camera',cameraOn?'on':'off');localStorage.setItem('neon_sound',soundOn?'on':'off');localStorage.setItem('neon_diff',difficulty);location.reload()};$('back').onclick=()=>location.reload()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing&&!paused)$('pauseBtn').click()});
+window.addEventListener('resize',()=>{if(playing&&!paused)moveTarget()});
+</script></main></body></html>
