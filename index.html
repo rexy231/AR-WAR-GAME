@@ -3,73 +3,70 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AR WARS V3</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>AR WARS V4</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#050914;color:white;font-family:Arial,sans-serif;text-align:center}
-header{padding:16px;color:#42eaff;font-size:27px;font-weight:bold;letter-spacing:3px}
-.panel{background:#101c30;border:1px solid #1d5670;border-radius:15px;padding:18px;margin:12px auto;max-width:430px}
-input,button{padding:13px;margin:6px;border:0;border-radius:8px;font-size:16px}
-input{width:90%;background:#eafaff;color:#111}
-button{background:#00c9e8;color:#00131b;font-weight:bold}
-button:disabled{opacity:.4}
-#game{display:none}
-#scene{height:48vh;min-height:280px;position:relative;overflow:hidden;background:radial-gradient(ellipse,#12304c,#030812 75%);border:1px solid #00bce8;border-radius:12px;margin:10px}
-#target{position:absolute;width:100px;height:100px;left:50%;top:50%;transform:translate(-50%,-50%);border:5px solid #42edff;border-radius:50%;box-shadow:0 0 22px #00dfff;display:grid;place-items:center;font-size:45px;cursor:pointer;user-select:none}
-#target:after{content:"";position:absolute;width:55px;height:55px;border:3px solid #fff;border-radius:50%}
-.small{color:#9eb8ca;font-size:13px}
-.score{font-size:23px;color:#55edff}
-#status{color:#ffda75}
+body{margin:0;background:#030914;color:white;font-family:Arial;overflow:hidden}
+header{text-align:center;padding:12px;color:#42eaff;font-size:25px;font-weight:bold;letter-spacing:3px}
+.small{text-align:center;color:#9bb7ca;font-size:12px}
+.panel{background:#101c30;border:1px solid #17617c;border-radius:14px;padding:15px;margin:12px auto;max-width:430px;text-align:center}
+input,button{padding:13px;margin:5px;border:0;border-radius:8px;font-size:15px}
+input{width:90%}
+button{background:#00d5ee;color:#00131c;font-weight:bold}
+#status{color:#ffdb78}
+#game,#waiting{display:none}
+#arena{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+#hud{position:absolute;z-index:2;top:8px;left:0;width:100%;text-align:center;pointer-events:none;text-shadow:0 0 8px cyan}
+#crosshair{position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);font-size:35px;color:#8ffaff;text-shadow:0 0 12px cyan;pointer-events:none}
+#shoot{position:absolute;z-index:3;right:22px;bottom:35px;width:95px;height:95px;border-radius:50%;border:4px solid #aaffff;background:#00cdeb;font-size:18px}
+#exitBtn{position:absolute;z-index:3;left:12px;bottom:20px}
+#message{position:absolute;z-index:2;top:25%;width:100%;text-align:center;font-size:23px;text-shadow:0 0 12px cyan;pointer-events:none}
+#healthbar{width:180px;height:10px;background:#333;margin:5px auto;border-radius:8px;overflow:hidden}
+#health{height:100%;width:100%;background:#00efb0}
 </style>
 </head>
 <body>
 <header>⚡ AR WARS</header>
-<div class="small">V3 • MULTIPLAYER HOLOGRAM ARENA</div>
+<div class="small">V4 • MULTIPLAYER 3D COMBAT</div>
 
 <div id="lobby" class="panel">
 <h2>ENTER THE ARENA</h2>
-<input id="playerName" maxlength="12" placeholder="Your player name">
-<br>
-<button id="createBtn">CREATE ROOM</button>
-<br>
-<input id="roomInput" maxlength="6" placeholder="ENTER ROOM CODE">
+<input id="playerName" maxlength="12" placeholder="Player name">
+<br><button id="createBtn">CREATE ROOM</button>
+<br><input id="roomInput" maxlength="6" placeholder="ROOM CODE">
 <button id="joinBtn">JOIN ROOM</button>
 <p id="status">Connecting...</p>
 </div>
 
-<div id="waiting" class="panel" style="display:none">
+<div id="waiting" class="panel">
 <h2>ROOM: <span id="roomLabel"></span></h2>
 <p id="players">Waiting for player...</p>
-<p class="small">Share this room code with your friend.</p>
 <button id="startBtn" style="display:none">START MATCH</button>
 </div>
 
 <div id="game">
-<div class="panel">
-<div id="roomInfo">ROOM</div>
-<div class="score">YOU: <span id="myScore">0</span></div>
-<div>OPPONENT: <span id="opScore">0</span></div>
-<h2 id="timer">60</h2>
-<p class="small">Tap the glowing drone to score!</p>
+<canvas id="arena"></canvas>
+<div id="hud">
+<div>ROOM: <span id="roomInfo"></span></div>
+<div>YOU: <span id="myScore">0</span> | OPPONENT: <span id="opScore">0</span></div>
+<div>TIME: <span id="timer">60</span></div>
+<div>SHARED ENEMY HEALTH</div>
+<div id="healthbar"><div id="health"></div></div>
 </div>
-<div id="scene">
-<div id="target">✦</div>
-</div>
-<div class="panel">
-<p id="gameStatus">MATCH RUNNING</p>
-<button id="exitBtn">EXIT ROOM</button>
-</div>
+<div id="crosshair">＋</div>
+<div id="message">ENEMY DETECTED</div>
+<button id="shoot">FIRE</button>
+<button id="exitBtn">EXIT</button>
 </div>
 
 <script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
- getDatabase,ref,set,update,get,onValue,remove
+ getDatabase,ref,set,update,get,onValue,runTransaction,remove
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import {
- getAuth,signInAnonymously
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getAuth,signInAnonymously} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 const firebaseConfig={
  apiKey:"AIzaSyDRQhyQHDBDfU-1N-DLAsrA4NmLu0L63hg",
@@ -85,152 +82,317 @@ const firebaseConfig={
 const app=initializeApp(firebaseConfig);
 const db=getDatabase(app);
 const auth=getAuth(app);
-
-let uid="",roomCode="",mySlot="",myName="";
-let roomData=null,unsub=null,timerLoop=null;
-let myScore=0,matchEnds=0,gameActive=false;
-
 const $=id=>document.getElementById(id);
+
+let uid="",roomCode="",slot="",myName="";
+let roomData=null,roomUnsub=null,gameUnsub=null;
+let gameActive=false,score=0,scene,camera,renderer,drone,clock;
+let timerLoop=null,laserObjects=[],effects=[];
+let startedAt=0,lastShot=0;
+
 function status(t){$("status").textContent=t}
-function makeCode(){return Math.random().toString(36).substring(2,8).toUpperCase()}
 
 try{
- const credential=await signInAnonymously(auth);
- uid=credential.user.uid;
+ const c=await signInAnonymously(auth);
+ uid=c.user.uid;
  status("Connected! Create or join a room.");
-}catch(e){status("Connection error: "+e.message)}
+}catch(e){status("Firebase error: "+e.message)}
+
+function showWaiting(){
+ $("lobby").style.display="none";
+ $("waiting").style.display="block";
+ $("roomLabel").textContent=roomCode;
+}
 
 function listenRoom(){
- if(unsub)unsub();
- unsub=onValue(ref(db,"rooms/"+roomCode),snap=>{
+ if(roomUnsub)roomUnsub();
+ roomUnsub=onValue(ref(db,"rooms/"+roomCode),snap=>{
   roomData=snap.val();
-  if(!roomData){status("Room not found or closed.");return}
-  if(roomData.status==="playing"){
-   if(!$("game").style.display||$("game").style.display==="none")beginGame();
-   updateScores();
-  }else if(roomData.status==="finished"){
+  if(!roomData){status("Room not found.");return}
+  const p=roomData.players||{};
+  $("players").textContent=Object.values(p).map(x=>x.name).join("  VS  ");
+  $("myScore").textContent=p[slot]?.score||0;
+  $("opScore").textContent=p[slot==="p1"?"p2":"p1"]?.score||0;
+  if(slot==="p1"&&roomData.status==="waiting")
+   $("startBtn").style.display="inline-block";
+  if(roomData.status==="playing"&&!gameActive)startGame();
+  if(roomData.status==="finished"){
    gameActive=false;
-   $("gameStatus").textContent="MATCH FINISHED!";
-   updateScores();
-  }else{
-   $("players").textContent=Object.values(roomData.players||{}).map(p=>p.name).join("  VS  ");
-   if(mySlot==="p1")$("startBtn").style.display="inline-block";
+   $("message").textContent="MATCH FINISHED";
   }
  });
 }
 
 $("createBtn").onclick=async()=>{
  myName=$("playerName").value.trim()||"Player 1";
- if(!uid)return status("Connecting to Firebase...");
- roomCode=makeCode();
- mySlot="p1";
+ if(!uid)return status("Connecting...");
+ roomCode=Math.random().toString(36).slice(2,8).toUpperCase();
+ slot="p1";
  try{
   await set(ref(db,"rooms/"+roomCode),{
    status:"waiting",host:uid,
    players:{p1:{uid,name:myName,score:0}}
   });
-  showWaiting();
-  listenRoom();
- }catch(e){status("Could not create room: "+e.message)}
+  showWaiting();listenRoom();
+ }catch(e){status(e.message)}
 };
 
 $("joinBtn").onclick=async()=>{
  myName=$("playerName").value.trim()||"Player 2";
  roomCode=$("roomInput").value.trim().toUpperCase();
- if(roomCode.length!==6)return status("Enter a 6-character room code.");
+ if(roomCode.length!==6)return status("Enter a 6-character code.");
  try{
   const snap=await get(ref(db,"rooms/"+roomCode));
-  const data=snap.val();
-  if(!data)return status("Room not found.");
-  if(data.status!=="waiting")return status("This match has already started.");
-  if(data.players?.p2)return status("Room is full.");
-  mySlot="p2";
+  const r=snap.val();
+  if(!r)return status("Room not found.");
+  if(r.status!=="waiting"||r.players?.p2)return status("Room unavailable.");
+  slot="p2";
   await update(ref(db,"rooms/"+roomCode+"/players"),{
    p2:{uid,name:myName,score:0}
   });
-  showWaiting();
-  listenRoom();
- }catch(e){status("Could not join: "+e.message)}
+  showWaiting();listenRoom();
+ }catch(e){status(e.message)}
 };
-
-function showWaiting(){
- $("lobby").style.display="none";
- $("waiting").style.display="block";
- $("roomLabel").textContent=roomCode;
- $("roomInfo").textContent="ROOM "+roomCode;
- $("players").textContent="Waiting for players...";
-}
 
 $("startBtn").onclick=async()=>{
- if(mySlot!=="p1")return;
  try{
   await update(ref(db,"rooms/"+roomCode),{
-   status:"playing",startedAt:Date.now()
+   status:"playing",
+   startedAt:Date.now(),
+   combat:{health:100,kills:0}
   });
- }catch(e){$("status").textContent=e.message}
+ }catch(e){status(e.message)}
 };
 
-function beginGame(){
- $("waiting").style.display="none";
- $("lobby").style.display="none";
- $("game").style.display="block";
- myScore=0;
- $("myScore").textContent="0";
- $("gameStatus").textContent="MATCH RUNNING";
+function setup3D(){
+ if(renderer)return;
+ const canvas=$("arena");
+ scene=new THREE.Scene();
+ scene.background=new THREE.Color(0x030914);
+ scene.fog=new THREE.Fog(0x030914,9,30);
+ camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,100);
+ camera.position.set(0,1.2,6);
+ renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+ renderer.setSize(innerWidth,innerHeight);
+
+ scene.add(new THREE.HemisphereLight(0x9cefff,0x10152a,2));
+ const light=new THREE.PointLight(0x00dfff,35,20);
+ light.position.set(0,4,3);scene.add(light);
+
+ const floor=new THREE.Mesh(
+  new THREE.PlaneGeometry(40,40),
+  new THREE.MeshStandardMaterial({color:0x071728})
+ );
+ floor.rotation.x=-Math.PI/2;
+ floor.position.y=-1.4;
+ scene.add(floor);
+
+ const grid=new THREE.GridHelper(40,40,0x08718b,0x103344);
+ grid.position.y=-1.39;scene.add(grid);
+
+ drone=new THREE.Group();
+ const body=new THREE.Mesh(
+  new THREE.SphereGeometry(.65,24,18),
+  new THREE.MeshStandardMaterial({
+   color:0x087eae,metalness:.7,roughness:.2,
+   emissive:0x003b55
+  })
+ );
+ drone.add(body);
+
+ const ring=new THREE.Mesh(
+  new THREE.TorusGeometry(.95,.065,10,48),
+  new THREE.MeshStandardMaterial({
+   color:0x35efff,emissive:0x00aacc,emissiveIntensity:2
+  })
+ );
+ ring.rotation.x=Math.PI/2;
+ drone.add(ring);
+
+ const eye=new THREE.Mesh(
+  new THREE.SphereGeometry(.18,16,16),
+  new THREE.MeshBasicMaterial({color:0xffffff})
+ );
+ eye.position.z=.59;drone.add(eye);
+
+ for(let i=0;i<4;i++){
+  const a=i*Math.PI/2;
+  const arm=new THREE.Mesh(
+   new THREE.BoxGeometry(1.15,.08,.08),
+   new THREE.MeshStandardMaterial({color:0x25d9ed,emissive:0x075566})
+  );
+  arm.position.set(Math.cos(a)*.8,0,Math.sin(a)*.8);
+  arm.rotation.y=-a;
+  drone.add(arm);
+ }
+
+ drone.position.set(0,0,0);
+ scene.add(drone);
+ clock=new THREE.Clock();
+ window.addEventListener("resize",resize);
+ animate();
+}
+
+function resize(){
+ if(!renderer)return;
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+}
+
+function animate(){
+ if(!renderer)return;
+ requestAnimationFrame(animate);
+ const t=clock.getElapsedTime();
+
+ if(drone){
+  drone.position.x=Math.sin(t*1.1)*1.5;
+  drone.position.y=Math.sin(t*2)*.4;
+  drone.rotation.y=t*.8;
+  drone.rotation.z=Math.sin(t)*.1;
+ }
+
+ for(let i=laserObjects.length-1;i>=0;i--){
+  const l=laserObjects[i];
+  l.position.addScaledVector(l.userData.velocity,.65);
+  l.userData.life--;
+  if(l.userData.life<=0){
+   scene.remove(l);laserObjects.splice(i,1);
+  }
+ }
+
+ for(let i=effects.length-1;i>=0;i--){
+  const e=effects[i];
+  e.scale.multiplyScalar(1.12);
+  e.material.opacity-=.045;
+  if(e.material.opacity<=0){
+   scene.remove(e);effects.splice(i,1);
+  }
+ }
+ renderer.render(scene,camera);
+}
+
+function startGame(){
  gameActive=true;
- matchEnds=Date.now()+60000;
+ score=0;
+ $("waiting").style.display="none";
+ $("game").style.display="block";
+ $("roomInfo").textContent=roomCode;
+ $("message").textContent="ENEMY DETECTED";
+ setup3D();
+
+ if(gameUnsub)gameUnsub();
+ gameUnsub=onValue(ref(db,"rooms/"+roomCode+"/combat"),s=>{
+  const c=s.val();
+  if(c)$("health").style.width=Math.max(0,c.health||0)+"%";
+ });
+
  clearInterval(timerLoop);
  timerLoop=setInterval(async()=>{
-  const remaining=Math.max(0,Math.ceil((matchEnds-Date.now())/1000));
-  $("timer").textContent=remaining;
-  if(remaining<=0){
+  if(!roomData?.startedAt)return;
+  const left=Math.max(0,60-Math.floor((Date.now()-roomData.startedAt)/1000));
+  $("timer").textContent=left;
+  if(left===0){
    clearInterval(timerLoop);
    gameActive=false;
-   $("gameStatus").textContent="TIME UP!";
-   if(mySlot==="p1"){
-    await update(ref(db,"rooms/"+roomCode),{status:"finished"});
-   }
+   $("message").textContent="TIME UP!";
+   if(slot==="p1")await update(ref(db,"rooms/"+roomCode),{status:"finished"});
   }
  },250);
- moveTarget();
 }
 
-function updateScores(){
- if(!roomData?.players)return;
- const mine=roomData.players[mySlot];
- const other=roomData.players[mySlot==="p1"?"p2":"p1"];
- $("myScore").textContent=mine?.score??myScore;
- $("opScore").textContent=other?.score??0;
+function laser(){
+ const start=new THREE.Vector3(0,0,5.4);
+ const direction=new THREE.Vector3(0,0,-1);
+ const mesh=new THREE.Mesh(
+  new THREE.CylinderGeometry(.035,.035,1,8),
+  new THREE.MeshBasicMaterial({color:0x65faff})
+ );
+ mesh.position.copy(start);
+ mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction);
+ mesh.userData.velocity=direction.clone();
+ mesh.userData.life=10;
+ scene.add(mesh);
+ laserObjects.push(mesh);
 }
 
-function moveTarget(){
- const scene=$("scene"),target=$("target");
- const maxX=Math.max(0,scene.clientWidth-110);
- const maxY=Math.max(0,scene.clientHeight-110);
- target.style.left=(55+Math.random()*maxX)+"px";
- target.style.top=(55+Math.random()*maxY)+"px";
- target.style.transform="translate(-50%,-50%)";
+function flashAt(position){
+ const e=new THREE.Mesh(
+  new THREE.SphereGeometry(.2,12,12),
+  new THREE.MeshBasicMaterial({
+   color:0x72faff,transparent:true,opacity:1
+  })
+ );
+ e.position.copy(position);
+ scene.add(e);
+ effects.push(e);
 }
 
-$("target").onclick=async()=>{
- if(!gameActive)return;
- myScore++;
- $("myScore").textContent=myScore;
- moveTarget();
+async function fire(){
+ if(!gameActive||!drone||Date.now()-lastShot<350)return;
+ lastShot=Date.now();
+ laser();
+
+ const ray=new THREE.Raycaster();
+ ray.setFromCamera(new THREE.Vector2(0,0),camera);
+ const hits=ray.intersectObject(drone,true);
+
+ if(!hits.length){
+  $("message").textContent="MISS!";
+  setTimeout(()=>{if(gameActive)$("message").textContent="ENEMY DETECTED"},450);
+  return;
+ }
+
+ $("message").textContent="DIRECT HIT!";
+ flashAt(hits[0].point);
+
  try{
-  await update(ref(db,"rooms/"+roomCode+"/players/"+mySlot),{score:myScore});
- }catch(e){$("gameStatus").textContent="Score sync error";}
-};
+  const result=await runTransaction(
+   ref(db,"rooms/"+roomCode+"/combat"),
+   current=>{
+    if(!current)return current;
+    let health=current.health??100;
+    health-=20;
+    let kills=current.kills??0;
+    if(health<=0){health=100;kills++}
+    return {health,kills};
+   }
+  );
 
-$("exitBtn").onclick=async()=>{
+  if(result.committed){
+   score++;
+   await update(ref(db,"rooms/"+roomCode+"/players/"+slot),{
+    score
+   });
+   $("myScore").textContent=score;
+   if(result.snapshot.val().kills>0)
+    $("message").textContent="DRONE HIT!";
+  }
+ }catch(e){
+  $("message").textContent="SYNC ERROR";
+ }
+ setTimeout(()=>{if(gameActive)$("message").textContent="ENEMY DETECTED"},650);
+}
+
+$("shoot").onclick=fire;
+$("arena").addEventListener("pointerdown",e=>{
+ if(e.target===$("arena"))fire();
+});
+
+$("exitBtn").onclick=()=>{
  gameActive=false;
  clearInterval(timerLoop);
- if(unsub)unsub();
+ if(roomUnsub)roomUnsub();
+ if(gameUnsub)gameUnsub();
+ if(renderer){
+  renderer.dispose();
+  renderer=null;
+ }
  $("game").style.display="none";
  $("waiting").style.display="none";
  $("lobby").style.display="block";
- status("Exited. Create or join another room.");
- roomCode="";
+ status("Exited game.");
 };
 </script>
 </body>
