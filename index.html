@@ -4,258 +4,234 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AR WARS V2</title>
+<title>AR WARS V3</title>
 <style>
 *{box-sizing:border-box}
-body{
- margin:0;background:#030914;color:white;
- font-family:Arial,sans-serif;text-align:center;
-}
-header{padding:12px;color:#39eaff;letter-spacing:4px}
-header h1{margin:8px}
-#game{
- position:relative;width:100%;height:70vh;min-height:400px;
- overflow:hidden;background:#071525;border:1px solid #1adcf5;
-}
-#camera{
- position:absolute;inset:0;width:100%;height:100%;
- object-fit:cover;display:none;
-}
-#three{
- position:absolute;inset:0;width:100%;height:100%;
- touch-action:manipulation;
-}
-.hud{
- position:absolute;top:12px;left:12px;right:12px;
- display:flex;justify-content:space-between;
- color:#52f5ff;font-weight:bold;text-shadow:0 0 8px #00dfff;
- pointer-events:none;z-index:2;
-}
-.crosshair{
- position:absolute;left:50%;top:50%;width:28px;height:28px;
- transform:translate(-50%,-50%);border:1px solid #8afaff;
- border-radius:50%;pointer-events:none;z-index:2;
-}
-.crosshair:after,.crosshair:before{
- content:"";position:absolute;background:#8afaff;
-}
-.crosshair:after{width:1px;height:40px;left:13px;top:-7px}
-.crosshair:before{height:1px;width:40px;top:13px;left:-7px}
-.controls{padding:14px}
-button{
- background:#062c40;color:#52f5ff;border:1px solid #42eaff;
- border-radius:8px;padding:12px 15px;margin:5px;
- font-weight:bold;
-}
-#message{color:#52f5ff;margin:10px;font-size:14px}
-.note{color:#8da9b9;font-size:12px;padding:0 18px 15px}
+body{margin:0;background:#050914;color:white;font-family:Arial,sans-serif;text-align:center}
+header{padding:16px;color:#42eaff;font-size:27px;font-weight:bold;letter-spacing:3px}
+.panel{background:#101c30;border:1px solid #1d5670;border-radius:15px;padding:18px;margin:12px auto;max-width:430px}
+input,button{padding:13px;margin:6px;border:0;border-radius:8px;font-size:16px}
+input{width:90%;background:#eafaff;color:#111}
+button{background:#00c9e8;color:#00131b;font-weight:bold}
+button:disabled{opacity:.4}
+#game{display:none}
+#scene{height:48vh;min-height:280px;position:relative;overflow:hidden;background:radial-gradient(ellipse,#12304c,#030812 75%);border:1px solid #00bce8;border-radius:12px;margin:10px}
+#target{position:absolute;width:100px;height:100px;left:50%;top:50%;transform:translate(-50%,-50%);border:5px solid #42edff;border-radius:50%;box-shadow:0 0 22px #00dfff;display:grid;place-items:center;font-size:45px;cursor:pointer;user-select:none}
+#target:after{content:"";position:absolute;width:55px;height:55px;border:3px solid #fff;border-radius:50%}
+.small{color:#9eb8ca;font-size:13px}
+.score{font-size:23px;color:#55edff}
+#status{color:#ffda75}
 </style>
 </head>
 <body>
+<header>⚡ AR WARS</header>
+<div class="small">V3 • MULTIPLAYER HOLOGRAM ARENA</div>
 
-<header>
-<h1>AR WARS</h1>
-<div>HOLOGRAM TRAINING • V2</div>
-</header>
+<div id="lobby" class="panel">
+<h2>ENTER THE ARENA</h2>
+<input id="playerName" maxlength="12" placeholder="Your player name">
+<br>
+<button id="createBtn">CREATE ROOM</button>
+<br>
+<input id="roomInput" maxlength="6" placeholder="ENTER ROOM CODE">
+<button id="joinBtn">JOIN ROOM</button>
+<p id="status">Connecting...</p>
+</div>
+
+<div id="waiting" class="panel" style="display:none">
+<h2>ROOM: <span id="roomLabel"></span></h2>
+<p id="players">Waiting for player...</p>
+<p class="small">Share this room code with your friend.</p>
+<button id="startBtn" style="display:none">START MATCH</button>
+</div>
 
 <div id="game">
-<video id="camera" autoplay playsinline muted></video>
-<div id="three"></div>
-<div class="hud">
- <span>SCORE: <span id="score">0</span></span>
- <span>TIME: <span id="time">60</span></span>
+<div class="panel">
+<div id="roomInfo">ROOM</div>
+<div class="score">YOU: <span id="myScore">0</span></div>
+<div>OPPONENT: <span id="opScore">0</span></div>
+<h2 id="timer">60</h2>
+<p class="small">Tap the glowing drone to score!</p>
 </div>
-<div class="crosshair"></div>
+<div id="scene">
+<div id="target">✦</div>
 </div>
-
-<div class="controls">
- <button id="cameraBtn">ENABLE CAMERA</button>
- <button id="startBtn">START MISSION</button>
- <button id="stopBtn">STOP CAMERA</button>
- <div id="message">SYSTEM READY — START MISSION</div>
+<div class="panel">
+<p id="gameStatus">MATCH RUNNING</p>
+<button id="exitBtn">EXIT ROOM</button>
 </div>
-<div class="note">
-3D hologram prototype. Targets are rendered in the game view;
-they are not yet anchored to real surfaces.
 </div>
 
 <script type="module">
-import * as THREE from
-"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+ getDatabase,ref,set,update,get,onValue,remove
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {
+ getAuth,signInAnonymously
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-const area=document.getElementById("game");
-const holder=document.getElementById("three");
-const message=document.getElementById("message");
-const scoreText=document.getElementById("score");
-const timeText=document.getElementById("time");
-const video=document.getElementById("camera");
+const firebaseConfig={
+ apiKey:"AIzaSyDRQhyQHDBDfU-1N-DLAsrA4NmLu0L63hg",
+ authDomain:"ar-wars-game.firebaseapp.com",
+ databaseURL:"https://ar-wars-game-default-rtdb.firebaseio.com",
+ projectId:"ar-wars-game",
+ storageBucket:"ar-wars-game.firebasestorage.app",
+ messagingSenderId:"569362839285",
+ appId:"1:569362839285:web:1d64740ed0f40946deb7bc",
+ measurementId:"G-834TWGCH4S"
+};
 
-const scene=new THREE.Scene();
-const camera=new THREE.PerspectiveCamera(
- 55,area.clientWidth/area.clientHeight,0.1,100
-);
-camera.position.set(0,0,7);
+const app=initializeApp(firebaseConfig);
+const db=getDatabase(app);
+const auth=getAuth(app);
 
-const renderer=new THREE.WebGLRenderer({
- alpha:true,antialias:true
-});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
-renderer.setSize(area.clientWidth,area.clientHeight);
-renderer.setClearColor(0x000000,0);
-holder.appendChild(renderer.domElement);
+let uid="",roomCode="",mySlot="",myName="";
+let roomData=null,unsub=null,timerLoop=null;
+let myScore=0,matchEnds=0,gameActive=false;
 
-scene.add(new THREE.AmbientLight(0x8bdfff,1.8));
-const light=new THREE.PointLight(0x00dfff,3,20);
-light.position.set(2,3,5);
-scene.add(light);
+const $=id=>document.getElementById(id);
+function status(t){$("status").textContent=t}
+function makeCode(){return Math.random().toString(36).substring(2,8).toUpperCase()}
 
-const drone=new THREE.Group();
-scene.add(drone);
+try{
+ const credential=await signInAnonymously(auth);
+ uid=credential.user.uid;
+ status("Connected! Create or join a room.");
+}catch(e){status("Connection error: "+e.message)}
 
-const cyan=new THREE.MeshStandardMaterial({
- color:0x00dfff,emissive:0x0088bb,emissiveIntensity:2,
- metalness:.35,roughness:.25
-});
-const white=new THREE.MeshStandardMaterial({
- color:0xeaffff,emissive:0x55ccff,emissiveIntensity:1.5
-});
-const dark=new THREE.MeshStandardMaterial({
- color:0x102e49,metalness:.7,roughness:.25
-});
-
-const core=new THREE.Mesh(
- new THREE.SphereGeometry(.48,32,24),cyan
-);
-drone.add(core);
-
-const ring=new THREE.Mesh(
- new THREE.TorusGeometry(.72,.045,12,64),white
-);
-drone.add(ring);
-
-const ring2=new THREE.Mesh(
- new THREE.TorusGeometry(.95,.025,8,64),cyan
-);
-ring2.rotation.x=Math.PI/2;
-drone.add(ring2);
-
-const eye=new THREE.Mesh(
- new THREE.SphereGeometry(.16,20,20),white
-);
-eye.position.set(0,0,.43);
-drone.add(eye);
-
-for(let i=0;i<4;i++){
- const arm=new THREE.Mesh(
-  new THREE.BoxGeometry(.42,.12,.18),dark
- );
- arm.rotation.z=i*Math.PI/2;
- arm.position.set(Math.cos(i*Math.PI/2)*.65,
-                  Math.sin(i*Math.PI/2)*.65,0);
- drone.add(arm);
-}
-
-const raycaster=new THREE.Raycaster();
-const pointer=new THREE.Vector2();
-let score=0,seconds=60,playing=false,timer=null;
-let hitFlash=0;
-
-function moveDrone(){
- drone.position.set(
-  (Math.random()-.5)*3.8,
-  (Math.random()-.5)*2.3,
-  0
- );
-}
-
-function startMission(){
- clearInterval(timer);
- score=0;seconds=60;playing=true;
- scoreText.textContent=score;
- timeText.textContent=seconds;
- message.textContent="MISSION ACTIVE — HIT THE DRONES";
- moveDrone();
-
- timer=setInterval(()=>{
-  seconds--;
-  timeText.textContent=seconds;
-  if(seconds<=0){
-   clearInterval(timer);
-   playing=false;
-   message.textContent="MISSION COMPLETE — SCORE: "+score;
+function listenRoom(){
+ if(unsub)unsub();
+ unsub=onValue(ref(db,"rooms/"+roomCode),snap=>{
+  roomData=snap.val();
+  if(!roomData){status("Room not found or closed.");return}
+  if(roomData.status==="playing"){
+   if(!$("game").style.display||$("game").style.display==="none")beginGame();
+   updateScores();
+  }else if(roomData.status==="finished"){
+   gameActive=false;
+   $("gameStatus").textContent="MATCH FINISHED!";
+   updateScores();
+  }else{
+   $("players").textContent=Object.values(roomData.players||{}).map(p=>p.name).join("  VS  ");
+   if(mySlot==="p1")$("startBtn").style.display="inline-block";
   }
- },1000);
+ });
 }
 
-function hitTarget(event){
- if(!playing)return;
- const rect=renderer.domElement.getBoundingClientRect();
- pointer.x=((event.clientX-rect.left)/rect.width)*2-1;
- pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
- raycaster.setFromCamera(pointer,camera);
-
- if(raycaster.intersectObject(drone,true).length){
-  score+=10;
-  scoreText.textContent=score;
-  hitFlash=1;
-  moveDrone();
- }
-}
-
-renderer.domElement.addEventListener("pointerdown",hitTarget);
-
-function animate(){
- requestAnimationFrame(animate);
- const t=performance.now()*.001;
- drone.rotation.y=t*.8;
- ring.rotation.x=t*.7;
- ring2.rotation.z=-t*.9;
- drone.position.y+=Math.sin(t*2)*.0015;
- const pulse=1+Math.sin(t*3)*.07;
- drone.scale.setScalar(pulse);
- if(hitFlash>0){
-  drone.scale.multiplyScalar(1+hitFlash*.15);
-  hitFlash*=.8;
-  if(hitFlash<.03)hitFlash=0;
- }
- renderer.render(scene,camera);
-}
-animate();
-
-async function startCamera(){
+$("createBtn").onclick=async()=>{
+ myName=$("playerName").value.trim()||"Player 1";
+ if(!uid)return status("Connecting to Firebase...");
+ roomCode=makeCode();
+ mySlot="p1";
  try{
-  const stream=await navigator.mediaDevices.getUserMedia({
-   video:{facingMode:{ideal:"environment"}},audio:false
+  await set(ref(db,"rooms/"+roomCode),{
+   status:"waiting",host:uid,
+   players:{p1:{uid,name:myName,score:0}}
   });
-  video.srcObject=stream;
-  video.style.display="block";
-  await video.play();
-  message.textContent="CAMERA ONLINE";
- }catch(error){
-  message.textContent="Camera permission or device unavailable";
- }
+  showWaiting();
+  listenRoom();
+ }catch(e){status("Could not create room: "+e.message)}
+};
+
+$("joinBtn").onclick=async()=>{
+ myName=$("playerName").value.trim()||"Player 2";
+ roomCode=$("roomInput").value.trim().toUpperCase();
+ if(roomCode.length!==6)return status("Enter a 6-character room code.");
+ try{
+  const snap=await get(ref(db,"rooms/"+roomCode));
+  const data=snap.val();
+  if(!data)return status("Room not found.");
+  if(data.status!=="waiting")return status("This match has already started.");
+  if(data.players?.p2)return status("Room is full.");
+  mySlot="p2";
+  await update(ref(db,"rooms/"+roomCode+"/players"),{
+   p2:{uid,name:myName,score:0}
+  });
+  showWaiting();
+  listenRoom();
+ }catch(e){status("Could not join: "+e.message)}
+};
+
+function showWaiting(){
+ $("lobby").style.display="none";
+ $("waiting").style.display="block";
+ $("roomLabel").textContent=roomCode;
+ $("roomInfo").textContent="ROOM "+roomCode;
+ $("players").textContent="Waiting for players...";
 }
 
-function stopCamera(){
- if(video.srcObject){
-  video.srcObject.getTracks().forEach(track=>track.stop());
-  video.srcObject=null;
- }
- video.style.display="none";
- message.textContent="CAMERA OFF";
+$("startBtn").onclick=async()=>{
+ if(mySlot!=="p1")return;
+ try{
+  await update(ref(db,"rooms/"+roomCode),{
+   status:"playing",startedAt:Date.now()
+  });
+ }catch(e){$("status").textContent=e.message}
+};
+
+function beginGame(){
+ $("waiting").style.display="none";
+ $("lobby").style.display="none";
+ $("game").style.display="block";
+ myScore=0;
+ $("myScore").textContent="0";
+ $("gameStatus").textContent="MATCH RUNNING";
+ gameActive=true;
+ matchEnds=Date.now()+60000;
+ clearInterval(timerLoop);
+ timerLoop=setInterval(async()=>{
+  const remaining=Math.max(0,Math.ceil((matchEnds-Date.now())/1000));
+  $("timer").textContent=remaining;
+  if(remaining<=0){
+   clearInterval(timerLoop);
+   gameActive=false;
+   $("gameStatus").textContent="TIME UP!";
+   if(mySlot==="p1"){
+    await update(ref(db,"rooms/"+roomCode),{status:"finished"});
+   }
+  }
+ },250);
+ moveTarget();
 }
 
-document.getElementById("cameraBtn").onclick=startCamera;
-document.getElementById("startBtn").onclick=startMission;
-document.getElementById("stopBtn").onclick=stopCamera;
-
-function resize(){
- const w=area.clientWidth,h=area.clientHeight;
- camera.aspect=w/h;
- camera.updateProjectionMatrix();
- renderer.setSize(w,h);
+function updateScores(){
+ if(!roomData?.players)return;
+ const mine=roomData.players[mySlot];
+ const other=roomData.players[mySlot==="p1"?"p2":"p1"];
+ $("myScore").textContent=mine?.score??myScore;
+ $("opScore").textContent=other?.score??0;
 }
-window.addEventListener("resize",resize);
+
+function moveTarget(){
+ const scene=$("scene"),target=$("target");
+ const maxX=Math.max(0,scene.clientWidth-110);
+ const maxY=Math.max(0,scene.clientHeight-110);
+ target.style.left=(55+Math.random()*maxX)+"px";
+ target.style.top=(55+Math.random()*maxY)+"px";
+ target.style.transform="translate(-50%,-50%)";
+}
+
+$("target").onclick=async()=>{
+ if(!gameActive)return;
+ myScore++;
+ $("myScore").textContent=myScore;
+ moveTarget();
+ try{
+  await update(ref(db,"rooms/"+roomCode+"/players/"+mySlot),{score:myScore});
+ }catch(e){$("gameStatus").textContent="Score sync error";}
+};
+
+$("exitBtn").onclick=async()=>{
+ gameActive=false;
+ clearInterval(timerLoop);
+ if(unsub)unsub();
+ $("game").style.display="none";
+ $("waiting").style.display="none";
+ $("lobby").style.display="block";
+ status("Exited. Create or join another room.");
+ roomCode="";
+};
 </script>
 </body>
 </html>
